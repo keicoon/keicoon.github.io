@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://keicoon.github.io/sitemap.xml
