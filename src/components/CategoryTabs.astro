@@ -1,0 +1,44 @@
+---
+import { CATEGORIES } from '../site.config';
+import type { PostEntry } from '../lib/posts';
+
+interface Props {
+  posts: PostEntry[];
+  activeCategory?: string;
+}
+
+const { posts, activeCategory } = Astro.props;
+
+const counts = new Map<string, number>();
+for (const p of posts) {
+  counts.set(p.data.category, (counts.get(p.data.category) ?? 0) + 1);
+}
+---
+
+<nav class="category-nav" aria-label="주제별 필터">
+  <ul class="category-list">
+    <li>
+      <a
+        href="/"
+        class="category-tab"
+        aria-current={!activeCategory ? 'page' : undefined}
+      >
+        전체 <span class="category-count">{posts.length}</span>
+      </a>
+    </li>
+    {
+      CATEGORIES.map((cat) => (
+        <li>
+          <a
+            href={`/category/${cat.slug}/`}
+            class="category-tab"
+            aria-current={activeCategory === cat.slug ? 'page' : undefined}
+          >
+            {cat.label}
+            <span class="category-count">{counts.get(cat.slug) ?? 0}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>

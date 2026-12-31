@@ -1,0 +1,94 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  formatDate,
+  formatIsoDate,
+  getPostRawMdUrl,
+  getPostUrl,
+  getPublishedPosts,
+} from '../../lib/posts';
+import { getCategoryMeta, SITE } from '../../site.config';
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+const category = getCategoryMeta(post.data.category);
+const rawMdUrl = getPostRawMdUrl(post);
+const canonicalUrl = new URL(getPostUrl(post), SITE.siteUrl).toString();
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: post.data.title,
+  description: post.data.summary ?? post.data.title,
+  datePublished: formatIsoDate(post.data.date),
+  dateModified: formatIsoDate(post.data.updated ?? post.data.date),
+  articleSection: category?.label ?? post.data.category,
+  keywords: post.data.tags.join(', '),
+  inLanguage: SITE.lang,
+  url: canonicalUrl,
+  author: {
+    '@type': 'Person',
+    name: SITE.author,
+    url: SITE.githubUrl,
+  },
+};
+---
+
+<BaseLayout
+  title={post.data.title}
+  description={post.data.summary ?? post.data.title}
+  ogType="article"
+  jsonLd={jsonLd}
+>
+  <nav class="detail-nav" aria-label="포스트 탐색">
+    <a href="/">← 피드로 돌아가기</a>
+    <a href={rawMdUrl} class="raw-link">원본 .md</a>
+  </nav>
+
+  <article>
+    <header class="article-header">
+      <div class="post-meta">
+        <div class="post-meta-left">
+          <a href={`/category/${post.data.category}/`} class="category-badge">
+            {category?.label ?? post.data.category}
+          </a>
+          <time datetime={formatIsoDate(post.data.date)}>{formatDate(post.data.date)}</time>
+        </div>
+      </div>
+
+      <h1>{post.data.title}</h1>
+      {post.data.summary && <p class="post-summary">{post.data.summary}</p>}
+
+      {
+        post.data.tags.length > 0 && (
+          <div class="tag-list">
+            {post.data.tags.map((tag) => (
+              <span class="tag">#{tag}</span>
+            ))}
+          </div>
+        )
+      }
+    </header>
+
+    {
+      post.data.image && (
+        <div class="post-media">
+          <img src={post.data.image} alt={post.data.imageAlt ?? post.data.title} />
+        </div>
+      )
+    }
+
+    <div class="prose">
+      <Content />
+    </div>
+  </article>
+</BaseLayout>

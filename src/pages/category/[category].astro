@@ -1,0 +1,35 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProfileHeader from '../../components/ProfileHeader.astro';
+import CategoryTabs from '../../components/CategoryTabs.astro';
+import PostCard from '../../components/PostCard.astro';
+import { getPublishedPosts } from '../../lib/posts';
+import { CATEGORIES } from '../../site.config';
+
+export async function getStaticPaths() {
+  return CATEGORIES.map((cat) => ({
+    params: { category: cat.slug },
+    props: { categoryMeta: cat },
+  }));
+}
+
+const { categoryMeta } = Astro.props;
+const allPosts = await getPublishedPosts();
+const filteredPosts = allPosts.filter((p) => p.data.category === categoryMeta.slug);
+---
+
+<BaseLayout title={categoryMeta.label} description={categoryMeta.description}>
+  <ProfileHeader />
+  <CategoryTabs posts={allPosts} activeCategory={categoryMeta.slug} />
+  <main class="feed" aria-label={`${categoryMeta.label} 포스트 피드`}>
+    {
+      filteredPosts.length > 0 ? (
+        filteredPosts.map((post) => <PostCard post={post} />)
+      ) : (
+        <p class="empty-state">
+          아직 <strong>{categoryMeta.label}</strong> 주제의 포스트가 없습니다.
+        </p>
+      )
+    }
+  </main>
+</BaseLayout>

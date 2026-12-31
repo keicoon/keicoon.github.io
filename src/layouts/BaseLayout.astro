@@ -1,0 +1,62 @@
+---
+import { SITE } from '../site.config';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  canonicalPath?: string;
+  ogType?: 'website' | 'article';
+  jsonLd?: Record<string, unknown>;
+}
+
+const {
+  title,
+  description = SITE.bio,
+  canonicalPath = Astro.url.pathname,
+  ogType = 'website',
+  jsonLd,
+} = Astro.props;
+
+const pageTitle = title ? `${title} · ${SITE.title}` : SITE.title;
+const canonicalUrl = new URL(canonicalPath, SITE.siteUrl).toString();
+---
+
+<!doctype html>
+<html lang={SITE.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:site_name" content={SITE.title} />
+
+    <!-- Machine-readable & Agent-friendly Discovery -->
+    <link rel="alternate" type="application/rss+xml" title={`${SITE.title} RSS`} href="/rss.xml" />
+    <link rel="alternate" type="application/feed+json" title={`${SITE.title} JSON Feed`} href="/feed.json" />
+    <link rel="alternate" type="text/plain" title="LLMs Index" href="/llms.txt" />
+
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+  </head>
+  <body>
+    <div class="container">
+      <slot />
+      <footer class="site-footer">
+        <span>© {new Date().getFullYear()} {SITE.author}</span>
+        <span>
+          <a href="/llms.txt">llms.txt</a> ·
+          <a href="/llms-full.txt">llms-full.txt</a> ·
+          <a href="/feed.json">feed.json</a> ·
+          <a href="/rss.xml">rss.xml</a>
+        </span>
+      </footer>
+    </div>
+  </body>
+</html>

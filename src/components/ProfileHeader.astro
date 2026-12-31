@@ -1,0 +1,22 @@
+---
+import { SITE } from '../site.config';
+---
+
+<header class="profile-header">
+  <div class="profile-top">
+    <a href="/" class="profile-identity">
+      <div class="avatar" aria-hidden="true">K</div>
+      <div>
+        <h1 class="site-title">{SITE.title}</h1>
+        <span class="handle">{SITE.handle}</span>
+      </div>
+    </a>
+  </div>
+  <p class="profile-bio">{SITE.bio}</p>
+  <div class="profile-links">
+    <a href={SITE.githubUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
+    <a href="/llms.txt" title="AI 에이전트용 사이트 목차">llms.txt</a>
+    <a href="/feed.json" title="JSON Feed">feed.json</a>
+    <a href="/rss.xml" title="RSS Feed">RSS</a>
+  </div>
+</header>

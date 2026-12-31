@@ -1,0 +1,58 @@
+---
+import { render } from 'astro:content';
+import { getCategoryMeta } from '../site.config';
+import { formatDate, formatIsoDate, getPostRawMdUrl, getPostUrl, type PostEntry } from '../lib/posts';
+
+interface Props {
+  post: PostEntry;
+}
+
+const { post } = Astro.props;
+const category = getCategoryMeta(post.data.category);
+const postUrl = getPostUrl(post);
+const rawMdUrl = getPostRawMdUrl(post);
+const isNote = post.data.type === 'note';
+const rendered = isNote ? await render(post) : null;
+const Content = rendered?.Content;
+---
+
+<article class="post-card" data-category={post.data.category} data-type={post.data.type}>
+  <div class="post-meta">
+    <div class="post-meta-left">
+      <a href={`/category/${post.data.category}/`} class="category-badge">
+        {category?.label ?? post.data.category}
+      </a>
+      <time datetime={formatIsoDate(post.data.date)}>{formatDate(post.data.date)}</time>
+    </div>
+    <a href={rawMdUrl} class="raw-link" title="원본 마크다운 보기">.md</a>
+  </div>
+
+  <h2 class="post-title">
+    <a href={postUrl}>{post.data.title}</a>
+  </h2>
+
+  {
+    isNote && Content ? (
+      <div class="prose">
+        <Content />
+      </div>
+    ) : (
+      post.data.summary && <p class="post-summary">{post.data.summary}</p>
+    )
+  }
+
+  {
+    post.data.image && (
+      <a href={postUrl} class="post-media">
+        <img src={post.data.image} alt={post.data.imageAlt ?? post.data.title} loading="lazy" />
+      </a>
+    )
+  }
+
+  <div class="post-footer">
+    <div class="tag-list">
+      {post.data.tags.map((tag) => <span class="tag">#{tag}</span>)}
+    </div>
+    {!isNote && <a href={postUrl} class="read-more">자세히 읽기 →</a>}
+  </div>
+</article>
