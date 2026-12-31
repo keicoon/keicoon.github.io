@@ -1,6 +1,6 @@
 ---
-title: "Rust·Python 메모리 오버플로(OOM) 실전 트러블슈팅과 자동 방어 설계"
-summary: "무한 루프 테스트가 시스템 메모리를 고갈시키던 Rust 쪽 사고와, RTX 2080 Ti(11GB)·WSL(27GB) 환경에서 ComfyUI/PyTorch 모델이 VRAM·RAM·스왑 한계에 부딪힌 Python 쪽 이슈를 실측 수치와 해결 코드(limited.py, run.py)로 정리한다."
+title: "Rust·Python 메모리 오버플로(OOM) 실전 트러블슈팅과 글로벌 방어 설계"
+summary: "무한 루프 테스트가 메모리를 고갈시킨 Rust 사고, 맥북을 재부팅시킨 Python 메모리 폭주와 글로벌 감시기(sitecustomize.py + libproc ri_phys_footprint) 도입, 그리고 RTX 2080 Ti(11GB)·WSL(27GB) 환경의 ComfyUI/PyTorch VRAM·RAM·스왑 방어 설계를 실측과 코드로 정리한다."
 date: 2026-12-31
 category: troubleshooting
 type: article
@@ -9,11 +9,12 @@ tags: ["troubleshooting", "oom", "rust", "python", "pytorch", "cuda", "memory", 
 
 AI 에이전트와 함께 게임 엔진 테스트(Rust)와 로컬 도트 생성 파이프라인(Python/ComfyUI/PyTorch)을 병렬로 돌리다 보면, 가장 자주 컴퓨터를 멈추게 만드는 원인이 **메모리 오버플로(OOM)**다.
 
-두 언어에서 터지는 메모리 문제는 성격이 완전히 달랐다.
+두 언어에서 터지는 메모리 문제는 크게 **세 가지 양상**으로 나타났다.
 - **Rust**: 코드가 안전해도 **논리적 무한 루프 + 누적 할당(`String`, `Vec`)** 하나면 몇 초 만에 시스템 RAM을 다 먹는다.
-- **Python (GPU/ML)**: 루프가 정상이어도 **CUDA 할당자 호환성, 고해상도 중간 텐서, 연속 실행 시 캐시 누적** 때문에 VRAM(11GB)과 WSL RAM(27GB)·스왑이 한계까지 찬다.
+- **Python (macOS 로컬 스크립트·수치 연산)**: 잘못된 배열 할당이나 루프 한 번으로 **압축 메모리까지 폭발해 맥북 자체가 재부팅**되는 사고가 일어났다.
+- **Python (GPU/ML, ComfyUI/PyTorch)**: 루프가 정상이어도 **CUDA 할당자 호환성, 고해상도 중간 텐서, 연속 실행 시 캐시 누적** 때문에 VRAM(11GB)과 WSL RAM(27GB)·스왑이 한계까지 찬다.
 
-실제로 겪은 두 축의 이슈와, 지침 대신 **시스템이 직접 멈추게 만든 방어 구조**를 정리한다.
+실제로 겪은 이 세 축의 이슈와, 지침 대신 **시스템이 직접 멈추게 만든 글로벌 방어 구조**를 정리한다.
 
 ---
 
@@ -60,7 +61,49 @@ runner = ".cargo/limited.py"
 
 ---
 
-## 2. Python (ComfyUI / PyTorch): RTX 2080 Ti(11GB)·WSL(27GB) 메모리 한계
+## 2. Python (macOS 로컬): 맥북 재부팅을 부른 할당 버그와 글로벌 감시기 도입
+
+### 증상과 원인
+2026-12-31, macOS에서 돌던 Python 작업이 **메모리를 폭주시키며 맥북 전체가 재부팅**되는 사고가 발생했다.
+
+초기에는 Rust(`cargo`) 쪽에만 4GB 감시기가 걸려 있었고, `python3`로 직접 돌리는 스크립트나 `numpy`·이미지 처리 코드는 아무런 제한 없이 실행되는 사각지대였다. 게다가 macOS에서는 `ps`의 RSS만으로 프로세스를 감시하면 **압축 메모리(Compressed Memory)**가 제대로 반영되지 않아, 실제로는 이미 시스템이 버티기 힘든 수준까지 메모리를 쓰고 있는데도 뒤늦게 감지하는 문제가 있었다.
+
+### 해결: Rust와 동일한 철학의 글로벌 Python 메모리 감시기 (`~/.local/lib/memlimit`)
+
+Rust의 `~/Repo/.cargo/limited.py`와 함께, macOS 전역에서 실행되는 **모든 Python 프로세스에 자동으로 붙는 감시기**를 구축했다.
+
+```text
+python3 / python3.12 호출 (~/.local/bin 래퍼)
+  └─ PYTHONPATH에 ~/.local/lib/memlimit 추가 후 실제 인터프리터 exec
+       └─ sitecustomize.py 자동 실행 ──▶ limit.start()
+            └─ 독립 감시 프로세스 스폰 (`python3 -I -S limit.py <root_pid>`)
+                 └─ 0.1초마다 libproc proc_pid_rusage(ri_phys_footprint)로 트리 감시
+                      ├─ 단일 프로세스 > 4 GB  ──▶ 트리 전체 SIGKILL
+                      └─ 자식 트리 합계 > 10 GB (2.5배) ──▶ 트리 전체 SIGKILL
+```
+
+설계상 특히 신경 쓴 포인트는 네 가지다.
+
+1. **RSS 대신 `libproc`의 `ri_phys_footprint` 사용**
+   `/usr/lib/libproc.dylib`의 `proc_pid_rusage(pid, RUSAGE_INFO_V0, buf)`(인덱스 9)를 읽어, macOS **활성 상태 보기(Activity Monitor)**가 보여 주는 실제 메모리 점유량(압축 메모리 포함)을 기준으로 판단한다. 이후 Rust용 `~/Repo/.cargo/limited.py`도 똑같이 `ri_phys_footprint` + 단일 4GB / 트리 합계 10GB(2.5배) 이중 상한으로 업그레이드했다.
+2. **외부 프로세스(Out-of-process)로 분리**
+   C 확장이나 `numpy`의 거대한 배열 할당처럼 GIL을 붙잡고 블로킹되는 호출이 걸리면, 같은 프로세스 안의 감시 스레드도 같이 멈춘다. 그래서 `limit.py`는 `start_new_session=True`, 최소 기동 옵션(`-I -S`), `PYTHONPATH` 제거 상태로 **별도의 감시 프로세스**를 띄워 0.1초마다 폴링한다.
+3. **래퍼 + `sitecustomize.py`로 투명한 전역 적용**
+   `~/.local/bin/python3`와 `~/.local/bin/python3.12` 래퍼가 `PYTHONPATH`에 `~/.local/lib/memlimit`을 끼워 넣고 실제 인터프리터를 `exec`한다. `sitecustomize.py`는 `MEMORY_WATCHED` 환경 변수로 재귀 실행을 막으며 `limit.start()`를 호출하므로, 에이전트가 즉석에서 실행하는 `python3 -c ...` 명령까지 빠짐없이 보호된다.
+4. **자가 검증(`--self-test`)**
+   단일 폭주 프로세스(`SIGKILL`), 5개 자식 프로세스의 합계 초과(`SIGKILL`), 정상 소형 프로세스(`exit 3`)를 직접 띄워 감시기가 실제로 동작하는지 검증한다.
+
+```bash
+# 필요 시 단일 실행에만 상한 조정 (0으로 끄는 것은 권장하지 않음)
+HWE_MEMORY_LIMIT_GB=8 python3 heavy_script.py
+
+# 감시기 동작 자가 검증
+python3 ~/.local/lib/memlimit/limit.py --self-test
+```
+
+---
+
+## 3. Python (ComfyUI / PyTorch): RTX 2080 Ti(11GB)·WSL(27GB) 메모리 한계
 
 도트 생성 파이프라인(`spritekiln`)을 로컬 데스크톱(**RTX 2080 Ti 11GB VRAM, WSL RAM 27GB**)에서 돌리면서는 전혀 다른 유형의 메모리 이슈가 연달아 나왔다.
 
@@ -95,12 +138,13 @@ runner = ".cargo/limited.py"
 
 ---
 
-## 정리: 두 환경의 메모리 방어 체크리스트
+## 정리: 세 환경의 메모리 방어 체크리스트
 
-| 관점 | Rust (테스트·시뮬레이션) | Python (로컬 ML·ComfyUI) |
-|---|---|---|
-| 주된 폭주 원인 | 무한 루프 + 누적 `String`/`Vec` 할당 | CUDA 할당자 버그, 고해상도 텐서, 연속 실행 캐시 누적 |
-| 코드 레벨 방어 | `for _ in 0..MAX` + 실패 위치 `panic!` | 적정 해상도(`640`) 고정, 무모델 후처리 CPU 분리 |
-| 프로세스 레벨 방어 | `.cargo/config.toml` → `limited.py` (4GB, 코드 `137`) | `flock` 배타 락, 가용 VRAM `< 8.5GB` 차단, EOF 감지 `SIGKILL` |
-| 복구·자가 검증 | `limited.py --self-test`로 실제 폭주 프로세스 종료 검증 | 실패 시 ComfyUI 재기동으로 메모리 반환 + 경량 모델 폴백 |
-| 핵심 원칙 | "137이면 상한부터 올리지 말고 루프와 누수부터 본다" | "GPU 작업은 반드시 한 번에 하나씩, 끊기면 즉시 정리한다" |
+| 관점 | Rust (테스트·시뮬레이션) | Python (macOS 로컬 스크립트) | Python (로컬 ML·ComfyUI) |
+|---|---|---|---|
+| 주된 폭주 원인 | 무한 루프 + 누적 `String`/`Vec` 할당 | 잘못된 배열 shape·할당, 무한 루프, 압축 메모리 급증 | CUDA 할당자 버그, 고해상도 텐서, 연속 실행 캐시 누적 |
+| 측정 기준 | `libproc` `ri_phys_footprint` (macOS) / RSS | `libproc` `ri_phys_footprint` (압축 메모리 포함) | `nvidia-smi` VRAM + `/proc/meminfo` RAM·스왑 |
+| 코드/실행 레벨 방어 | `for _ in 0..MAX` + 실패 위치 `panic!` | `python3` 래퍼 + `sitecustomize.py` 전역 주입 | 적정 해상도(`640`) 고정, 무모델 후처리 CPU 분리 |
+| 프로세스 레벨 방어 | `.cargo/config.toml` → `limited.py` (단일 4GB / 합계 10GB) | 독립 감시 프로세스 (`-I -S`, 0.1초, 단일 4GB / 합계 10GB) | `flock` 배타 락, 가용 VRAM `< 8.5GB` 차단, EOF 감지 `SIGKILL` |
+| 복구·자가 검증 | `limited.py --self-test` | `limit.py --self-test` | 실패 시 ComfyUI 재기동으로 메모리 반환 + 경량 모델 폴백 |
+| 핵심 원칙 | "137이면 상한부터 올리지 말고 루프와 누수부터 본다" | "블로킹 C 호출에 안 막히게 밖에서, 압축 메모리까지 잰다" | "GPU 작업은 반드시 한 번에 하나씩, 끊기면 즉시 정리한다" |
