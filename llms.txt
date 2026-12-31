@@ -1,0 +1,41 @@
+# keicoon.log
+
+> Headless 엔진부터 개별 게임 프로젝트까지 — 개발 이력과 트러블슈팅을 기록합니다.
+
+- Author: keicoon (https://github.com/keicoon)
+- Site: https://keicoon.github.io
+- Full text dump: https://keicoon.github.io/llms-full.txt
+- JSON Feed: https://keicoon.github.io/feed.json
+- RSS Feed: https://keicoon.github.io/rss.xml
+
+## Categories
+
+- [Headless 엔진](https://keicoon.github.io/category/headless-engine/): Headless 게임 엔진 설계, 시뮬레이션, 아키텍처 기록
+- [게임](https://keicoon.github.io/category/games/): 개별 게임 프로젝트 제작 과정 및 프로토타입 기록
+- [트러블슈팅](https://keicoon.github.io/category/troubleshooting/): 개발 중 마주친 문제의 원인 분석과 해결 과정
+- [개발로그](https://keicoon.github.io/category/devlog/): 짧은 작업 스냅샷, 실험, 회고 메모
+
+## Headless 엔진 (headless-engine)
+
+- [뷰포트와 에디터 없이 AI 에이전트만으로 게임을 만드는 Headless WebGPU 엔진 설계](https://keicoon.github.io/posts/2026-12-30-headless-webgpu-engine-design.md) (2026.12.30) — 왜 기존 에디터 UI를 버리고 Rust WASM 코어 + TypeScript WebGPU/WebGL2 호스트 + MCP 2계층 구조를 택했는지, 그리고 게임 4개를 거치며 엔진을 진화시킨 원칙을 정리한다. [headless-engine, rust, webgpu, wasm, mcp, architecture] | [HTML](https://keicoon.github.io/posts/2026-12-30-headless-webgpu-engine-design/)
+- [선택형 모듈(engine_modules), 글자 감사(text_audit), 결정론적 성능 예산(budget)](https://keicoon.github.io/posts/2026-12-24-engine-modules-and-deterministic-budget.md) (2026.12.24) — 엔진 코어를 무겁게 만들지 않고 여러 장르를 지원하기 위해 도입한 opt-in 모듈 구조와, 브라우저 없이 UI·성능 회귀를 잡는 결정론적 검증 장치를 정리한다. [headless-engine, modular-architecture, text-audit, performance-budget, rust] | [HTML](https://keicoon.github.io/posts/2026-12-24-engine-modules-and-deterministic-budget/)
+
+## 게임 (games)
+
+- [다이쿄 (Daikyo) — Headless 엔진 첫 공개작, 운에 거는 덱 빌딩](https://keicoon.github.io/posts/2026-12-28-daikyo-release-note.md) (2026.12.28) [games, daikyo, deckbuilder, itch-io] | [HTML](https://keicoon.github.io/posts/2026-12-28-daikyo-release-note/)
+- [거라사 (Gerasa) — 세로형 군단 돌격 게임의 리듬 설계와 첫 화면 로딩 최적화](https://keicoon.github.io/posts/2026-12-27-gerasa-incremental-and-fast-boot.md) (2026.12.27) — 한 손 세로 화면에서 끊기지 않는 '기세'를 만드는 경험 리듬 설계와, 큰 배경·음악 에셋 때문에 느려진 웹 첫 화면 로딩을 27.6초에서 16초로 줄인 접근을 정리한다. [games, gerasa, incremental, boot-optimization, game-design] | [HTML](https://keicoon.github.io/posts/2026-12-27-gerasa-incremental-and-fast-boot/)
+- [Battlekeel — 2D 쿼드 사이 3D 모델 혼합과 서버 없는 WebRTC 1:1 락스텝](https://keicoon.github.io/posts/2026-12-26-battlekeel-2d-3d-and-webrtc-lockstep.md) (2026.12.26) — 세로 화면 한 손 실시간 함대전을 만들면서, 2D 엔진에 3D 모델을 자연스럽게 끼워 넣고 별도 게임 서버 없이 WebRTC 1:1 대전을 구현한 설계 흐름을 정리한다. [games, battlekeel, 3d-in-2d, webrtc, lockstep, multiplayer] | [HTML](https://keicoon.github.io/posts/2026-12-26-battlekeel-2d-3d-and-webrtc-lockstep/)
+- [사인 불명 (Cause Unknown) — 비주얼 노벨 장르 키트와 이야기 무결성 자동 검사](https://keicoon.github.io/posts/2026-12-25-cause-unknown-story-kit.md) (2026.12.25) — 약 2시간 분량의 한국어·영어 비주얼 노벨을 만들며, 반복 코드를 장르 키트(story_kit)로 분리하고 대본의 모순·말투·번역 누락을 자동 검사하게 만든 과정을 정리한다. [games, cause-unknown, visual-novel, story-kit, automation] | [HTML](https://keicoon.github.io/posts/2026-12-25-cause-unknown-story-kit/)
+
+## 트러블슈팅 (troubleshooting)
+
+- [Rust·Python 메모리 오버플로(OOM) 실전 트러블슈팅과 글로벌 방어 설계](https://keicoon.github.io/posts/2026-12-31-rust-python-memory-overflow-troubleshooting.md) (2026.12.31) — 무한 루프 테스트가 메모리를 고갈시킨 Rust 사고, 맥북을 재부팅시킨 Python 메모리 폭주와 글로벌 감시기(sitecustomize.py + libproc ri_phys_footprint) 도입, 그리고 RTX 2080 Ti(11GB)·WSL(27GB) 환경의 ComfyUI/PyTorch VRAM·RAM·스왑 방어 설계를 실측과 코드로 정리한다. [troubleshooting, oom, rust, python, pytorch, cuda, memory, automation] | [HTML](https://keicoon.github.io/posts/2026-12-31-rust-python-memory-overflow-troubleshooting/)
+- [헤드리스 Chrome 화면 비교 13분 → 35초, 60Hz 미세 끊김·iOS iframe 터치 해결기](https://keicoon.github.io/posts/2026-12-29-webgpu-e2e-and-browser-troubleshooting.md) (2026.12.29) — WebGPU/WebGL2 웹 게임을 자동 검증하고 실제 기기에 배포하면서 겪은 대표적인 트러블슈팅 3건의 원인과 해결 접근법을 정리한다. [troubleshooting, webgpu, webgl2, headless-chrome, ios-safari, frame-pacing] | [HTML](https://keicoon.github.io/posts/2026-12-29-webgpu-e2e-and-browser-troubleshooting/)
+- [무한 루프 OOM 4GB 상한 방어, WASM 경로 노출, 일본어 폰트 거부 트러블슈팅](https://keicoon.github.io/posts/2026-12-23-oom-guard-wasm-privacy-and-font-fixes.md) (2026.12.23) — 테스트가 메모리를 끝없이 먹던 사고부터 릴리즈 WASM의 개인 경로 노출, CJK 폰트 서브셋 거부, 백그라운드 오디오·손상 세이브 보호까지 실전 트러블슈팅 4건을 정리한다. [troubleshooting, oom, wasm, fonts, web-audio, storage] | [HTML](https://keicoon.github.io/posts/2026-12-23-oom-guard-wasm-privacy-and-font-fixes/)
+
+## 개발로그 (devlog)
+
+- [에디터 없는 Headless 게임 엔진으로 게임 4개를 만들기까지](https://keicoon.github.io/posts/2026-12-31-archive-opening.md) (2026.12.31) [headless-engine, indie-game, ai-agent, devlog] | [HTML](https://keicoon.github.io/posts/2026-12-31-archive-opening/)
+- [도트 캐릭터 파이프라인 A/B 실험기와 자체 파이프라인(A) 트러블슈팅 기록](https://keicoon.github.io/posts/2026-12-31-pixel-pipeline-ab-and-troubleshooting.md) (2026.12.31) — 코드 기반 자체 도트 파이프라인(A)과 도트 특화 생성 모델 파이프라인(B: SpriteKiln)을 병렬 구축해 비교한 결과, B가 압도적으로 좋았던 4가지 구조적 이유와 A를 만들며 부딪힌 얼굴·레이어·조명·동작·검사 트러블슈팅을 한 편에 정리한다. [pixel-art, troubleshooting, ai-agent, pipeline, comfyui, webgpu, game-dev] | [HTML](https://keicoon.github.io/posts/2026-12-31-pixel-pipeline-ab-and-troubleshooting/)
+- [맥북 + 데스크톱(GPU) + 아이폰으로 구성한 1인 AI 에이전트 개발 환경 구조](https://keicoon.github.io/posts/2026-12-31-hybrid-ai-dev-environment.md) (2026.12.31) — 멀티 AI 에이전트를 돌리는 맥북 허브, Rust 빌드 분산과 로컬 이미지·영상 모델을 전담하는 데스크톱 워커, 이동 중 관제·지시를 맡는 아이폰 3계층 구조와 이를 안전하게 묶는 buildq·deskflux·agents-session 설계를 공유한다. [dev-environment, ai-agent, workflow, rust, local-llm, tmux, automation] | [HTML](https://keicoon.github.io/posts/2026-12-31-hybrid-ai-dev-environment/)
+- [AI 에이전트와 게임 개발을 반복하며 정착한 3가지 워크플로우 규칙](https://keicoon.github.io/posts/2026-12-22-ai-agent-workflow-rules.md) (2026.12.22) [ai-agent, workflow, devlog, e2e] | [HTML](https://keicoon.github.io/posts/2026-12-22-ai-agent-workflow-rules/)

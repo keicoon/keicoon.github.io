@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://keicoon.github.io/sitemap-index.xml
+
+# AI Agents / LLMs
+# Index: https://keicoon.github.io/llms.txt
+# Full archive: https://keicoon.github.io/llms-full.txt
+# JSON Feed: https://keicoon.github.io/feed.json

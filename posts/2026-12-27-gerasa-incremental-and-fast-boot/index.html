@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="ko"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>거라사 (Gerasa) — 세로형 군단 돌격 게임의 리듬 설계와 첫 화면 로딩 최적화 · keicoon.log</title><meta name="description" content="한 손 세로 화면에서 끊기지 않는 '기세'를 만드는 경험 리듬 설계와, 큰 배경·음악 에셋 때문에 느려진 웹 첫 화면 로딩을 27.6초에서 16초로 줄인 접근을 정리한다."><link rel="canonical" href="https://keicoon.github.io/posts/2026-12-27-gerasa-incremental-and-fast-boot/"><!-- Open Graph --><meta property="og:type" content="article"><meta property="og:title" content="거라사 (Gerasa) — 세로형 군단 돌격 게임의 리듬 설계와 첫 화면 로딩 최적화 · keicoon.log"><meta property="og:description" content="한 손 세로 화면에서 끊기지 않는 '기세'를 만드는 경험 리듬 설계와, 큰 배경·음악 에셋 때문에 느려진 웹 첫 화면 로딩을 27.6초에서 16초로 줄인 접근을 정리한다."><meta property="og:url" content="https://keicoon.github.io/posts/2026-12-27-gerasa-incremental-and-fast-boot/"><meta property="og:site_name" content="keicoon.log"><!-- Machine-readable & Agent-friendly Discovery --><link rel="alternate" type="application/rss+xml" title="keicoon.log RSS" href="/rss.xml"><link rel="alternate" type="application/feed+json" title="keicoon.log JSON Feed" href="/feed.json"><link rel="alternate" type="text/plain" title="LLMs Index" href="/llms.txt"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"거라사 (Gerasa) — 세로형 군단 돌격 게임의 리듬 설계와 첫 화면 로딩 최적화","description":"한 손 세로 화면에서 끊기지 않는 '기세'를 만드는 경험 리듬 설계와, 큰 배경·음악 에셋 때문에 느려진 웹 첫 화면 로딩을 27.6초에서 16초로 줄인 접근을 정리한다.","datePublished":"2026-12-27T00:00:00.000Z","dateModified":"2026-12-27T00:00:00.000Z","articleSection":"게임","keywords":"games, gerasa, incremental, boot-optimization, game-design","inLanguage":"ko","url":"https://keicoon.github.io/posts/2026-12-27-gerasa-incremental-and-fast-boot/","author":{"@type":"Person","name":"keicoon","url":"https://github.com/keicoon"}}</script><link rel="stylesheet" href="/_astro/_category_.CCFiXR_Y.css"></head> <body> <div class="container">  <nav class="detail-nav" aria-label="포스트 탐색"> <a href="/">← 피드로 돌아가기</a> <a href="/posts/2026-12-27-gerasa-incremental-and-fast-boot.md" class="raw-link">원본 .md</a> </nav> <article> <header class="article-header"> <div class="post-meta"> <div class="post-meta-left"> <a href="/category/games/" class="category-badge"> 게임 </a> <time datetime="2026-12-27T00:00:00.000Z">2026.12.27</time> </div> </div> <h1>거라사 (Gerasa) — 세로형 군단 돌격 게임의 리듬 설계와 첫 화면 로딩 최적화</h1> <p class="post-summary">한 손 세로 화면에서 끊기지 않는 &#39;기세&#39;를 만드는 경험 리듬 설계와, 큰 배경·음악 에셋 때문에 느려진 웹 첫 화면 로딩을 27.6초에서 16초로 줄인 접근을 정리한다.</p> <div class="tag-list"> <span class="tag">#games</span><span class="tag">#gerasa</span><span class="tag">#incremental</span><span class="tag">#boot-optimization</span><span class="tag">#game-design</span> </div> </header> <div class="post-media"> <img src="/images/gerasa-action.png" alt="거라사(Gerasa) 군단 돌격 플레이 스크린샷"> </div> <div class="prose"> <h2 id="프로젝트-개요">프로젝트 개요</h2>
+<p>**거라사(Gerasa)**는 <code>headless-webgpu-engine</code> 위에서 만든 두 번째 공개작으로, 세로 화면 한 손 조작을 전제로 한 <strong>끝이 있는 능동형 증분(인크리멘탈) 돌격 게임</strong>이다.</p>
+<p>핵심 비전은 단순하다.</p>
+<blockquote>
+<p>“드럼에서 깨어난 오합지졸 악당 군세가 쐐기로 뭉쳐, 인류의 진형을 뚫고 멈추지 않고 달린다.”</p>
+</blockquote>
+<hr>
+<h2 id="모든-장치를-걸러낸-3가지-질문">모든 장치를 걸러낸 3가지 질문</h2>
+<p>증분 게임은 시스템을 붙이기 시작하면 화면이 금세 복잡해지고 템포가 죽는다. 기획 단계에서 모든 기능 제안을 아래 3가지 질문으로 걸러냈다.</p>
+<ol>
+<li><strong>1초 안에 이해되는가?</strong></li>
+<li><strong>화면에서 시원하게 터지는가?</strong></li>
+<li><strong>달리는 기세를 끊지 않는가?</strong> (다른 항목과 충돌하면 항상 이 원칙이 우선)</li>
+</ol>
+<p>이 기준에 맞춰 한 판(약 3분 45초)의 경험 리듬을 쪼갰다.</p>
+<ul>
+<li><strong>1초 주기:</strong> 적이 부딪혀 양옆으로 날아가는 즉각적인 타격 연출</li>
+<li><strong>15~20초 주기:</strong> 게이지를 모아 타이밍을 골라 터뜨리는 피버</li>
+<li><strong>30~40초 주기:</strong> 드럼 10연 보강 또는 선택지 이벤트</li>
+<li><strong>판 사이:</strong> 영구 강화 후, 지난번에 전멸한 진형을 이번 판에는 밀고 지나가는 성장 체감</li>
+</ul>
+<hr>
+<h2 id="실전에서-드러난-병목과-엔진으로-올라간-개선들">실전에서 드러난 병목과 엔진으로 올라간 개선들</h2>
+<p>군단과 만화풍 연출을 얹으면서 이전 게임(<code>다이쿄</code>)에서는 보이지 않던 <strong>성능과 초기 로딩 문제</strong>가 수면 위로 올라왔다. 이 문제들은 게임에서 우회하지 않고 엔진 공용 기능(<code>v0.22</code> → <code>v0.30</code>)으로 끌어올렸다.</p>
+<h3 id="1-안-보이는-사각형은-gpu로-보내지-않는다">1. 안 보이는 사각형은 GPU로 보내지 않는다</h3>
+<p>상점이나 연출 오버레이처럼 전체 화면을 덮는 불투명 레이어가 뜨면, 그 아래 가려진 수많은 군단 유닛까지 매 프레임 그려지고 있었다. 엔진 렌더 파이프라인에서 <strong>불투명 화면에 가려진 영역, 알파 0, 화면 밖 쿼드를 GPU 제출 전에 자동 컬링</strong>하도록 개선해 게임 코드 수정 없이 GPU 부하를 크게 줄였다.</p>
+<h3 id="2-첫-화면-로딩-276초--160초-느린-회선-기준">2. 첫 화면 로딩 27.6초 → 16.0초 (느린 회선 기준)</h3>
+<p>웹 게임은 첫 화면이 뜨기 전에 이탈이 가장 많이 발생한다. 모든 배경 그림과 긴 음악 파일을 부팅 시 한꺼번에 받던 방식에서 벗어나:</p>
+<ul>
+<li>당장 첫 화면에 필요 없는 그림(<code>load: "demand"</code>)과 긴 곡(<code>preload: false</code>)은 부팅 완료 후 백그라운드에서 순차 수신</li>
+<li>HTML 단계에서 부팅 필수 파일만 <code>preload</code>로 미리 안내해 네트워크 왕복을 축소</li>
+<li>결과적으로 4Mbps / 150ms 지연 테스트 환경에서 첫 화면 도달 시간을 <strong>27.6초 → 16.0초</strong>로 단축했다.</li>
+</ul>
+<hr>
+<h2 id="인사이트">인사이트</h2>
+<ul>
+<li>기획 문서에 <strong>“충돌 시 무엇이 이기는가”를 단 한 줄로 못 박아 두면</strong> (거라사의 경우: <em>“달리는 기세를 끊지 않는가”</em>), 에이전트와 협업할 때도 불필요한 모달이나 복잡한 UI가 끼어드는 것을 효과적으로 막을 수 있다.</li>
+<li>웹 게임의 로딩 최적화는 에셋 압축만으로 한계가 있다. <strong>부팅 필수 에셋과 지연 로딩 에셋을 매니페스트 레벨에서 분리</strong>하는 구조가 훨씬 큰 체감 차이를 만든다.</li>
+</ul> </div> </article>  <footer class="site-footer"> <span>© 2026 keicoon</span> <span> <a href="/llms.txt">llms.txt</a> ·
+<a href="/llms-full.txt">llms-full.txt</a> ·
+<a href="/feed.json">feed.json</a> ·
+<a href="/rss.xml">rss.xml</a> </span> </footer> </div> </body></html>

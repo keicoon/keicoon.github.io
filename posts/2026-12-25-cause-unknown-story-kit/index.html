@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="ko"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>사인 불명 (Cause Unknown) — 비주얼 노벨 장르 키트와 이야기 무결성 자동 검사 · keicoon.log</title><meta name="description" content="약 2시간 분량의 한국어·영어 비주얼 노벨을 만들며, 반복 코드를 장르 키트(story_kit)로 분리하고 대본의 모순·말투·번역 누락을 자동 검사하게 만든 과정을 정리한다."><link rel="canonical" href="https://keicoon.github.io/posts/2026-12-25-cause-unknown-story-kit/"><!-- Open Graph --><meta property="og:type" content="article"><meta property="og:title" content="사인 불명 (Cause Unknown) — 비주얼 노벨 장르 키트와 이야기 무결성 자동 검사 · keicoon.log"><meta property="og:description" content="약 2시간 분량의 한국어·영어 비주얼 노벨을 만들며, 반복 코드를 장르 키트(story_kit)로 분리하고 대본의 모순·말투·번역 누락을 자동 검사하게 만든 과정을 정리한다."><meta property="og:url" content="https://keicoon.github.io/posts/2026-12-25-cause-unknown-story-kit/"><meta property="og:site_name" content="keicoon.log"><!-- Machine-readable & Agent-friendly Discovery --><link rel="alternate" type="application/rss+xml" title="keicoon.log RSS" href="/rss.xml"><link rel="alternate" type="application/feed+json" title="keicoon.log JSON Feed" href="/feed.json"><link rel="alternate" type="text/plain" title="LLMs Index" href="/llms.txt"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"사인 불명 (Cause Unknown) — 비주얼 노벨 장르 키트와 이야기 무결성 자동 검사","description":"약 2시간 분량의 한국어·영어 비주얼 노벨을 만들며, 반복 코드를 장르 키트(story_kit)로 분리하고 대본의 모순·말투·번역 누락을 자동 검사하게 만든 과정을 정리한다.","datePublished":"2026-12-25T00:00:00.000Z","dateModified":"2026-12-25T00:00:00.000Z","articleSection":"게임","keywords":"games, cause-unknown, visual-novel, story-kit, automation","inLanguage":"ko","url":"https://keicoon.github.io/posts/2026-12-25-cause-unknown-story-kit/","author":{"@type":"Person","name":"keicoon","url":"https://github.com/keicoon"}}</script><link rel="stylesheet" href="/_astro/_category_.CCFiXR_Y.css"></head> <body> <div class="container">  <nav class="detail-nav" aria-label="포스트 탐색"> <a href="/">← 피드로 돌아가기</a> <a href="/posts/2026-12-25-cause-unknown-story-kit.md" class="raw-link">원본 .md</a> </nav> <article> <header class="article-header"> <div class="post-meta"> <div class="post-meta-left"> <a href="/category/games/" class="category-badge"> 게임 </a> <time datetime="2026-12-25T00:00:00.000Z">2026.12.25</time> </div> </div> <h1>사인 불명 (Cause Unknown) — 비주얼 노벨 장르 키트와 이야기 무결성 자동 검사</h1> <p class="post-summary">약 2시간 분량의 한국어·영어 비주얼 노벨을 만들며, 반복 코드를 장르 키트(story_kit)로 분리하고 대본의 모순·말투·번역 누락을 자동 검사하게 만든 과정을 정리한다.</p> <div class="tag-list"> <span class="tag">#games</span><span class="tag">#cause-unknown</span><span class="tag">#visual-novel</span><span class="tag">#story-kit</span><span class="tag">#automation</span> </div> </header> <div class="post-media"> <img src="/images/postmortem-cover.png" alt="비주얼 노벨 사인 불명(Cause Unknown) 스토어 커버"> </div> <div class="prose"> <h2 id="프로젝트-개요">프로젝트 개요</h2>
+<p>**사인 불명 (Cause Unknown)**은 세로 화면에서 한국어와 영어로 약 2시간 분량을 읽는 미스터리 비주얼 노벨이다(<a href="https://pamin.itch.io/cause-unknown">itch.io 공개작</a>).</p>
+<blockquote>
+<p>“영안실 서랍에서 자신의 이름을 읽은 날, 당신의 새 업무가 오늘 밤 시작된다.”</p>
+</blockquote>
+<p>액션이나 전략 게임과 달리 비주얼 노벨은 <strong>코드 복잡도보다 데이터(대본·연출·분기·번역)의 정합성</strong>이 프로젝트 성패를 좌우한다. 이 프로젝트를 통해 엔진 위에 첫 번째 장르 전용 키트인 <strong><code>story_kit</code></strong>(<code>v0.24</code> ~ <code>v0.28</code>)을 정립했다.</p>
+<hr>
+<h2 id="게임은-이야기와-겉모습만-가진다">게임은 “이야기와 겉모습”만 가진다</h2>
+<p><code>story_kit</code>의 목표는 명확했다. 읽는 게임을 새로 만들 때마다 타이틀, 저장 슬롯, 장(Chapter) 선택, 단서 화면, 엔딩 갤러리, 설정 UI를 매번 다시 짜지 않는 것이다.</p>
+<ul>
+<li><strong>엔진(<code>story_kit</code>)이 담당:</strong> 제목 화면, 다중 세이브 슬롯, 자동 진행/스킵/지난 대사, 기본 날씨·연출 프리셋, 다국어 전환, 라이선스·방침 오버레이</li>
+<li><strong>게임 저장소가 담당:</strong> <code>.vn</code> 대본, 연출 묶음(<code>cues.vn</code>), 무대·테마 선언(<code>stage.json</code>, <code>theme.json</code>), 에셋과 번역 파일</li>
+</ul>
+<p>덕분에 새 비주얼 노벨은 CLI 명령 한 줄로 뼈대를 생성하고 곧바로 대본과 연출 작업에 집중할 수 있게 됐다.</p>
+<hr>
+<h2 id="대본도-코드처럼-ci에서-검사한다">대본도 코드처럼 CI에서 검사한다</h2>
+<p>분기가 늘어나고 두 언어(한국어·영어)가 들어가면 사람이 눈으로만 검수하다가 반드시 구멍이 생긴다. 그래서 이야기 자체를 검증하는 자동화 도구를 붙였다.</p>
+<ol>
+<li><strong>이야기 무결성 검사 (<code>check_story.py</code>):</strong> 도달할 수 없는 대사, 인물별 말투 이탈, 정보 시점 모순(누가 무엇을 아직 모르는 시점에 언급하는지), 심어둔 복선과 회수 여부를 선언된 규칙(<code>story.json</code>)과 대조해 잡아낸다.</li>
+<li><strong>번역 누락·변경 추적 (<code>tongue.py</code>):</strong> 원문 줄이 바뀌었는데 번역이 갱신되지 않은 경우를 누락으로 판정한다.</li>
+<li><strong>6가지 화면 크기 레이아웃·복귀 검증 (<code>story_kit::check</code>):</strong> 한국어와 영어 모든 장면이 6가지 화면 비율에서 넘치지 않는지, 어느 줄에서 앱을 닫고 다시 열어도 정확히 이어지는지 자동으로 전수 검사한다.</li>
+<li><strong>출시 안전장치:</strong> 개발 중 확인용으로 쓰는 연출 갤러리(<code>gallery</code>)나 테스트 플래그가 켜져 있으면 itch.io 출시 번들 생성 단계에서 빌드가 자동으로 멈춘다.</li>
+</ol>
+<hr>
+<h2 id="인사이트">인사이트</h2>
+<ul>
+<li>스토리 중심 게임일수록 <strong>“읽어보면 알겠지”를 버리고 대본·분기·번역을 컴파일 타임/CI 검사 대상으로 끌어올리는 것</strong>이 가장 큰 생산성 차이를 만든다.</li>
+<li>장르 공통 UI와 상태 관리를 키트로 분리해 두면, AI 에이전트가 UI 보일러플레이트에 컨텍스트를 낭비하지 않고 서사와 연출 품질에 집중할 수 있다.</li>
+</ul> </div> </article>  <footer class="site-footer"> <span>© 2026 keicoon</span> <span> <a href="/llms.txt">llms.txt</a> ·
+<a href="/llms-full.txt">llms-full.txt</a> ·
+<a href="/feed.json">feed.json</a> ·
+<a href="/rss.xml">rss.xml</a> </span> </footer> </div> </body></html>

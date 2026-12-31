@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="ko"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>뷰포트와 에디터 없이 AI 에이전트만으로 게임을 만드는 Headless WebGPU 엔진 설계 · keicoon.log</title><meta name="description" content="왜 기존 에디터 UI를 버리고 Rust WASM 코어 + TypeScript WebGPU/WebGL2 호스트 + MCP 2계층 구조를 택했는지, 그리고 게임 4개를 거치며 엔진을 진화시킨 원칙을 정리한다."><link rel="canonical" href="https://keicoon.github.io/posts/2026-12-30-headless-webgpu-engine-design/"><!-- Open Graph --><meta property="og:type" content="article"><meta property="og:title" content="뷰포트와 에디터 없이 AI 에이전트만으로 게임을 만드는 Headless WebGPU 엔진 설계 · keicoon.log"><meta property="og:description" content="왜 기존 에디터 UI를 버리고 Rust WASM 코어 + TypeScript WebGPU/WebGL2 호스트 + MCP 2계층 구조를 택했는지, 그리고 게임 4개를 거치며 엔진을 진화시킨 원칙을 정리한다."><meta property="og:url" content="https://keicoon.github.io/posts/2026-12-30-headless-webgpu-engine-design/"><meta property="og:site_name" content="keicoon.log"><!-- Machine-readable & Agent-friendly Discovery --><link rel="alternate" type="application/rss+xml" title="keicoon.log RSS" href="/rss.xml"><link rel="alternate" type="application/feed+json" title="keicoon.log JSON Feed" href="/feed.json"><link rel="alternate" type="text/plain" title="LLMs Index" href="/llms.txt"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"뷰포트와 에디터 없이 AI 에이전트만으로 게임을 만드는 Headless WebGPU 엔진 설계","description":"왜 기존 에디터 UI를 버리고 Rust WASM 코어 + TypeScript WebGPU/WebGL2 호스트 + MCP 2계층 구조를 택했는지, 그리고 게임 4개를 거치며 엔진을 진화시킨 원칙을 정리한다.","datePublished":"2026-12-30T00:00:00.000Z","dateModified":"2026-12-30T00:00:00.000Z","articleSection":"Headless 엔진","keywords":"headless-engine, rust, webgpu, wasm, mcp, architecture","inLanguage":"ko","url":"https://keicoon.github.io/posts/2026-12-30-headless-webgpu-engine-design/","author":{"@type":"Person","name":"keicoon","url":"https://github.com/keicoon"}}</script><link rel="stylesheet" href="/_astro/_category_.CCFiXR_Y.css"></head> <body> <div class="container">  <nav class="detail-nav" aria-label="포스트 탐색"> <a href="/">← 피드로 돌아가기</a> <a href="/posts/2026-12-30-headless-webgpu-engine-design.md" class="raw-link">원본 .md</a> </nav> <article> <header class="article-header"> <div class="post-meta"> <div class="post-meta-left"> <a href="/category/headless-engine/" class="category-badge"> Headless 엔진 </a> <time datetime="2026-12-30T00:00:00.000Z">2026.12.30</time> </div> </div> <h1>뷰포트와 에디터 없이 AI 에이전트만으로 게임을 만드는 Headless WebGPU 엔진 설계</h1> <p class="post-summary">왜 기존 에디터 UI를 버리고 Rust WASM 코어 + TypeScript WebGPU/WebGL2 호스트 + MCP 2계층 구조를 택했는지, 그리고 게임 4개를 거치며 엔진을 진화시킨 원칙을 정리한다.</p> <div class="tag-list"> <span class="tag">#headless-engine</span><span class="tag">#rust</span><span class="tag">#webgpu</span><span class="tag">#wasm</span><span class="tag">#mcp</span><span class="tag">#architecture</span> </div> </header> <div class="post-media"> <img src="/images/gerasa-cover.png" alt="headless-webgpu-engine으로 제작한 성장형 돌격 게임 거라사(Gerasa) 커버"> </div> <div class="prose"> <h2 id="왜-에디터-없는-게임-엔진인가">왜 “에디터 없는” 게임 엔진인가</h2>
+<p>전통적인 게임 엔진(Unity, Godot 등)은 사람이 마우스로 씬을 배치하고 뷰포트를 눈으로 확인하는 워크플로우에 최적화돼 있다. 하지만 <strong>AI 에이전트가 게임 제작과 검증 루프를 주도하는 환경</strong>에서는 에디터 GUI 자체가 가장 큰 병목이 된다.</p>
+<ul>
+<li>에이전트는 GUI 창을 클릭하거나 인스펙터를 드래그하는 데 취약하다.</li>
+<li>반대로 코드, 선언적 JSON 스키마, CLI 도구, MCP(Model Context Protocol), 그리고 자동화된 테스트 결과에는 압도적으로 강하다.</li>
+</ul>
+<p>그래서 처음부터 **“뷰포트·에디터 UI 없이 Rust API, 선언적 데이터, MCP·검증 도구만으로 게임을 만들고 배포한다”**는 전제로 <code>headless-webgpu-engine</code>을 설계했다.</p>
+<hr>
+<h2 id="핵심-아키텍처-정적-링크-wasm--얇은-웹-호스트-2계층">핵심 아키텍처: 정적 링크 WASM + 얇은 웹 호스트 2계층</h2>
+<p>엔진과 게임은 아래처럼 두 계층으로 엄격하게 나뉜다.</p>
+<pre class="astro-code astro-code-themes github-light github-dark-dimmed" style="background-color:#fff;--shiki-dark-bg:#22272e;color:#24292e;--shiki-dark:#adbac7; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word;" tabindex="0" data-language="text"><code><span class="line"><span>+---------------------------------------------------------------+</span></span>
+<span class="line"><span>|  [Game Repo]  게임 규칙(sim) + 씬/에셋 선언 + 엔진 태그 고정    |</span></span>
+<span class="line"><span>|       │                                                       |</span></span>
+<span class="line"><span>|       ├── rlib (네이티브 Rust) ──▶ GPU/브라우저 없이 초고속 검증 |</span></span>
+<span class="line"><span>|       │                          (규칙·봇 시뮬레이션·글자 감사)  |</span></span>
+<span class="line"><span>|       │                                                       |</span></span>
+<span class="line"><span>|       └── cdylib (WASM) ─────────▶ 단일 game.wasm 정적 링크     |</span></span>
+<span class="line"><span>+---------------------------------------------------------------+</span></span>
+<span class="line"><span>                          │ C-ABI + 공유 메모리</span></span>
+<span class="line"><span>                          ▼</span></span>
+<span class="line"><span>+---------------------------------------------------------------+</span></span>
+<span class="line"><span>|  [Web Host (TypeScript)]  WebGPU / WebGL2 폴백 · 오디오 · 입력  |</span></span>
+<span class="line"><span>|       │                                                       |</span></span>
+<span class="line"><span>|       ├── Web 정적 번들 (itch.io / Cloudflare Pages)           |</span></span>
+<span class="line"><span>|       ├── Steam 셸 (Electron)                                 |</span></span>
+<span class="line"><span>|       └── Android 셸 (Capacitor + Google Play Billing)         |</span></span>
+<span class="line"><span>+---------------------------------------------------------------+</span></span></code></pre>
+<h3 id="이-구조에서-얻은-3가지-이점">이 구조에서 얻은 3가지 이점</h3>
+<ol>
+<li><strong>브라우저 없이 게임 전체를 테스트 (<code>rlib</code> 타깃)</strong>
+게임 규칙(<code>sim</code>)을 렌더링·호스트 호출과 분리해 두면, GPU나 브라우저를 띄우지 않고도 <code>cargo test</code>만으로 수천 판의 봇 밸런스 시뮬레이션, 리플레이 재현, 화면 글자 겹침·넘침 검사(<code>text_audit</code>)를 몇 초 만에 끝낼 수 있다.</li>
+<li><strong>단일 번들로 웹·Steam·Android 동시 대응</strong>
+WebGPU를 기본으로 하되 WebGL 2 폴백을 호스트 레벨에서 흡수하고, 플랫폼별 차이(저장소, 햅틱, 상점 결제, 전체화면)는 호스트 브리지 뒤로 감췄다. 게임 코드는 플랫폼 분기 대신 <code>launch</code> 설정 값만 읽는다.</li>
+<li><strong>에이전트가 바로 쓸 수 있는 품질 게이트</strong>
+프로젝트 빌드 단계에서 에셋 경로, 씬 스키마, WGSL 셰이더(<code>naga</code>), 프레임 예산(<code>quads</code>, <code>draws</code>, <code>layers</code>, <code>picture_mb</code>)을 자동으로 검사한다. 에이전트가 실수하더라도 실행 전에 명확한 오류 코드로 되돌려준다.</li>
+</ol>
+<hr>
+<h2 id="엔진을-키운-단-하나의-원칙-두-번째-게임에서-올린다">엔진을 키운 단 하나의 원칙: “두 번째 게임에서 올린다”</h2>
+<p>엔진을 미리 거대하게 설계하지 않았다. 대신 실제 게임을 만들면서 아래 기준을 지켰다.</p>
+<ul>
+<li><strong>첫 번째 게임에서 필요해진 기능</strong>은 일단 게임 저장소 안에서 해결한다.</li>
+<li><strong>두 번째 게임에서도 같은 기능이 필요해지면</strong> 복사하지 않고 엔진의 선택형 모듈(<code>engine_modules</code>)이나 장르 키트(<code>story_kit</code>), 공용 검증 도구로 승격시킨다.</li>
+<li><strong>공용 도구의 버그나 느린 점</strong>은 게임 쪽에서 우회하지 않고 반드시 엔진에서 고친 뒤 태그를 올려 반영한다.</li>
+</ul>
+<p>이 원칙 덕분에 덱 빌딩(<code>다이쿄</code>), 증분형(<code>거라사</code>), 실시간 함대전(<code>Battlekeel</code>), 비주얼 노벨(<code>사인 불명</code>)을 거치면서도 엔진 코어는 가볍게 유지하고, 필요한 기능만 feature 플래그로 골라 쓰는 구조가 자연스럽게 자리 잡았다.</p>
+<hr>
+<h2 id="인사이트-요약">인사이트 요약</h2>
+<ul>
+<li>AI 에이전트 친화적인 엔진의 핵심은 “에이전트용 프롬프트”보다 **결정론적 검증 루프(헤드리스 테스트 + 스키마 검증 + 시각 회귀 비교)**를 엔진 자체에 내장하는 것이다.</li>
+<li>게임 로직과 화면을 초기에 분리해 두면, 사람이 눈으로 확인하기 전에 봇과 자동화 테스트가 게임의 80% 이상을 먼저 검증해 준다.</li>
+<li>범용 엔진을 처음부터 상상해서 만들기보다, 서로 다른 장르의 실제 게임 3~4개를 통과시키며 공통분모만 끌어올리는 편이 훨씬 단단하고 가볍다.</li>
+</ul> </div> </article>  <footer class="site-footer"> <span>© 2026 keicoon</span> <span> <a href="/llms.txt">llms.txt</a> ·
+<a href="/llms-full.txt">llms-full.txt</a> ·
+<a href="/feed.json">feed.json</a> ·
+<a href="/rss.xml">rss.xml</a> </span> </footer> </div> </body></html>

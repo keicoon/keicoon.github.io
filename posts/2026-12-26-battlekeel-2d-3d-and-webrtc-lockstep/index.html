@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="ko"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Battlekeel — 2D 쿼드 사이 3D 모델 혼합과 서버 없는 WebRTC 1:1 락스텝 · keicoon.log</title><meta name="description" content="세로 화면 한 손 실시간 함대전을 만들면서, 2D 엔진에 3D 모델을 자연스럽게 끼워 넣고 별도 게임 서버 없이 WebRTC 1:1 대전을 구현한 설계 흐름을 정리한다."><link rel="canonical" href="https://keicoon.github.io/posts/2026-12-26-battlekeel-2d-3d-and-webrtc-lockstep/"><!-- Open Graph --><meta property="og:type" content="article"><meta property="og:title" content="Battlekeel — 2D 쿼드 사이 3D 모델 혼합과 서버 없는 WebRTC 1:1 락스텝 · keicoon.log"><meta property="og:description" content="세로 화면 한 손 실시간 함대전을 만들면서, 2D 엔진에 3D 모델을 자연스럽게 끼워 넣고 별도 게임 서버 없이 WebRTC 1:1 대전을 구현한 설계 흐름을 정리한다."><meta property="og:url" content="https://keicoon.github.io/posts/2026-12-26-battlekeel-2d-3d-and-webrtc-lockstep/"><meta property="og:site_name" content="keicoon.log"><!-- Machine-readable & Agent-friendly Discovery --><link rel="alternate" type="application/rss+xml" title="keicoon.log RSS" href="/rss.xml"><link rel="alternate" type="application/feed+json" title="keicoon.log JSON Feed" href="/feed.json"><link rel="alternate" type="text/plain" title="LLMs Index" href="/llms.txt"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Battlekeel — 2D 쿼드 사이 3D 모델 혼합과 서버 없는 WebRTC 1:1 락스텝","description":"세로 화면 한 손 실시간 함대전을 만들면서, 2D 엔진에 3D 모델을 자연스럽게 끼워 넣고 별도 게임 서버 없이 WebRTC 1:1 대전을 구현한 설계 흐름을 정리한다.","datePublished":"2026-12-26T00:00:00.000Z","dateModified":"2026-12-26T00:00:00.000Z","articleSection":"게임","keywords":"games, battlekeel, 3d-in-2d, webrtc, lockstep, multiplayer","inLanguage":"ko","url":"https://keicoon.github.io/posts/2026-12-26-battlekeel-2d-3d-and-webrtc-lockstep/","author":{"@type":"Person","name":"keicoon","url":"https://github.com/keicoon"}}</script><link rel="stylesheet" href="/_astro/_category_.CCFiXR_Y.css"></head> <body> <div class="container">  <nav class="detail-nav" aria-label="포스트 탐색"> <a href="/">← 피드로 돌아가기</a> <a href="/posts/2026-12-26-battlekeel-2d-3d-and-webrtc-lockstep.md" class="raw-link">원본 .md</a> </nav> <article> <header class="article-header"> <div class="post-meta"> <div class="post-meta-left"> <a href="/category/games/" class="category-badge"> 게임 </a> <time datetime="2026-12-26T00:00:00.000Z">2026.12.26</time> </div> </div> <h1>Battlekeel — 2D 쿼드 사이 3D 모델 혼합과 서버 없는 WebRTC 1:1 락스텝</h1> <p class="post-summary">세로 화면 한 손 실시간 함대전을 만들면서, 2D 엔진에 3D 모델을 자연스럽게 끼워 넣고 별도 게임 서버 없이 WebRTC 1:1 대전을 구현한 설계 흐름을 정리한다.</p> <div class="tag-list"> <span class="tag">#games</span><span class="tag">#battlekeel</span><span class="tag">#3d-in-2d</span><span class="tag">#webrtc</span><span class="tag">#lockstep</span><span class="tag">#multiplayer</span> </div> </header> <div class="post-media"> <img src="/images/battlekeel-cover.png" alt="실시간 함대전 게임 Battlekeel 스토어 커버"> </div> <div class="prose"> <h2 id="프로젝트-개요">프로젝트 개요</h2>
+<p><strong>Battlekeel</strong>은 “무기를 사서 배에 주렁주렁 달고, 거리를 재며 싸우다 더 큰 배로 갈아탄다”는 고전 함대전 유즈맵의 재미를 <strong>세로 화면·한 손 조작</strong>으로 재해석한 실시간 함대전 게임이다.</p>
+<p>이 프로젝트에는 두 가지 목표가 동시에 걸려 있었다.</p>
+<ol>
+<li>모바일 세로 화면에서도 거리 싸움의 손맛이 살아있는 실시간 함대전 완성</li>
+<li>가상 조이스틱, 시점 추적, 장애물 회피, 점수 기반 AI, 락스텝처럼 <strong>다른 장르에서도 재사용할 수 있는 공용 엔진 모듈(<code>engine_modules</code>) 검증</strong></li>
+</ol>
+<hr>
+<h2 id="세로-화면이-바꾼-전투-설계">세로 화면이 바꾼 전투 설계</h2>
+<p>가로 화면 기반의 원작을 그대로 세로로 옮기면 좌우 시야가 좁아 화면 밖에서 이유 없이 맞는 문제가 생긴다.</p>
+<ul>
+<li><strong>전선 방향 전환:</strong> 아군 항구를 아래, 적 항구를 위에 배치해 전선이 화면의 긴 축을 따라 오르내리도록 구성했다.</li>
+<li><strong>사거리 비대칭:</strong> 일반 무기는 화면 안에서 사방으로 자동 사격하고, 화면 폭을 넘는 장거리 무기는 <strong>뱃머리 앞쪽으로만 발사</strong>되게 설계해 선회와 위치 선정이 곧 실력이 되게 만들었다.</li>
+<li><strong>한 손 조작:</strong> 공격은 자동, 손은 이동(바다 탭/드래그)과 배 고유 스킬 1개에만 집중한다.</li>
+</ul>
+<hr>
+<h2 id="엔진을-한-단계-끌어올린-3가지-기술-실험-v026">엔진을 한 단계 끌어올린 3가지 기술 실험 (<code>v0.26</code>)</h2>
+<h3 id="1-2d-쿼드-사이에-끼워-넣는-3d-모델-glb">1. 2D 쿼드 사이에 끼워 넣는 3D 모델 (<code>.glb</code>)</h3>
+<p>완전한 3D 엔진으로 갈아엎는 대신, 기존 2D 렌더 파이프라인의 <strong>그리기 순서(Z-order)와 레이어 사이에 3D 모델(<code>.glb</code>)을 그대로 끼워 넣는 방식</strong>을 택했다. 실시간 그림자와 점 광원까지 WebGPU와 WebGL 2 양쪽에서 동일하게 동작하되, 3D 모델을 쓰지 않는 게임 번들에는 관련 런타임(<code>models.min.js</code>)이 아예 포함되지 않도록 분리했다.</p>
+<h3 id="2-별도-매치메이킹-서버-없는-webrtc-11-락스텝">2. 별도 매치메이킹 서버 없는 WebRTC 1:1 락스텝</h3>
+<p>무료 웹 게임에서 상시 대전 서버를 유지하는 것은 부담이 크다.</p>
+<ul>
+<li><strong>직접 연결:</strong> 외부 무거운 라이브러리 없이 브라우저 기본 WebRTC로 두 기기를 직접 연결하고, 첫 핸드셰이크 시그널링만 공개 트래커를 거치도록 구성했다(번들 증가 약 7KB).</li>
+<li><strong>결정론적 락스텝(<code>lockstep</code>):</strong> 게임 상태 전체를 동기화하는 대신 플레이어 입력 명령만 주고받아 양쪽이 같은 시뮬레이션을 진행하며, 지연·재접속·상태 불일치 감지까지 모듈로 분리했다.</li>
+</ul>
+<h3 id="3-데이터-기반-ai-패턴과-코드-합성-사운드">3. 데이터 기반 AI 패턴과 코드 합성 사운드</h3>
+<p>적 함장 AI는 하드코딩 대신 JSON 기반 패턴(<code>pattern</code>)으로 조건·루틴·난이도를 조합해 읽을 때 오타를 바로 잡아내도록 했고, 포격·파도·함선 효과음은 Python DSP 합성 도구(<code>instruments.py</code>, <code>bake.py</code>)로 생성·측정·매니페스트 등록까지 자동화했다.</p>
+<hr>
+<h2 id="인사이트">인사이트</h2>
+<ul>
+<li>2D 엔진에 3D가 필요할 때 엔진 전체를 3D로 전환하기보다, <strong>2D 드로우 리스트의 레이어 규칙 안에 3D 오브젝트를 하나의 드로우 명령으로 편입</strong>하는 쪽이 유지보수와 번들 크기 면에서 훨씬 실용적이다.</li>
+<li>시뮬레이션(<code>sim</code>)이 화면과 깔끔하게 분리되어 있으면, 1:1 락스텝 멀티플레이어와 리플레이 기능은 훨씬 적은 비용으로 얹을 수 있다.</li>
+</ul> </div> </article>  <footer class="site-footer"> <span>© 2026 keicoon</span> <span> <a href="/llms.txt">llms.txt</a> ·
+<a href="/llms-full.txt">llms-full.txt</a> ·
+<a href="/feed.json">feed.json</a> ·
+<a href="/rss.xml">rss.xml</a> </span> </footer> </div> </body></html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="ko"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>헤드리스 Chrome 화면 비교 13분 → 35초, 60Hz 미세 끊김·iOS iframe 터치 해결기 · keicoon.log</title><meta name="description" content="WebGPU/WebGL2 웹 게임을 자동 검증하고 실제 기기에 배포하면서 겪은 대표적인 트러블슈팅 3건의 원인과 해결 접근법을 정리한다."><link rel="canonical" href="https://keicoon.github.io/posts/2026-12-29-webgpu-e2e-and-browser-troubleshooting/"><!-- Open Graph --><meta property="og:type" content="article"><meta property="og:title" content="헤드리스 Chrome 화면 비교 13분 → 35초, 60Hz 미세 끊김·iOS iframe 터치 해결기 · keicoon.log"><meta property="og:description" content="WebGPU/WebGL2 웹 게임을 자동 검증하고 실제 기기에 배포하면서 겪은 대표적인 트러블슈팅 3건의 원인과 해결 접근법을 정리한다."><meta property="og:url" content="https://keicoon.github.io/posts/2026-12-29-webgpu-e2e-and-browser-troubleshooting/"><meta property="og:site_name" content="keicoon.log"><!-- Machine-readable & Agent-friendly Discovery --><link rel="alternate" type="application/rss+xml" title="keicoon.log RSS" href="/rss.xml"><link rel="alternate" type="application/feed+json" title="keicoon.log JSON Feed" href="/feed.json"><link rel="alternate" type="text/plain" title="LLMs Index" href="/llms.txt"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"헤드리스 Chrome 화면 비교 13분 → 35초, 60Hz 미세 끊김·iOS iframe 터치 해결기","description":"WebGPU/WebGL2 웹 게임을 자동 검증하고 실제 기기에 배포하면서 겪은 대표적인 트러블슈팅 3건의 원인과 해결 접근법을 정리한다.","datePublished":"2026-12-29T00:00:00.000Z","dateModified":"2026-12-29T00:00:00.000Z","articleSection":"트러블슈팅","keywords":"troubleshooting, webgpu, webgl2, headless-chrome, ios-safari, frame-pacing","inLanguage":"ko","url":"https://keicoon.github.io/posts/2026-12-29-webgpu-e2e-and-browser-troubleshooting/","author":{"@type":"Person","name":"keicoon","url":"https://github.com/keicoon"}}</script><link rel="stylesheet" href="/_astro/_category_.CCFiXR_Y.css"></head> <body> <div class="container">  <nav class="detail-nav" aria-label="포스트 탐색"> <a href="/">← 피드로 돌아가기</a> <a href="/posts/2026-12-29-webgpu-e2e-and-browser-troubleshooting.md" class="raw-link">원본 .md</a> </nav> <article> <header class="article-header"> <div class="post-meta"> <div class="post-meta-left"> <a href="/category/troubleshooting/" class="category-badge"> 트러블슈팅 </a> <time datetime="2026-12-29T00:00:00.000Z">2026.12.29</time> </div> </div> <h1>헤드리스 Chrome 화면 비교 13분 → 35초, 60Hz 미세 끊김·iOS iframe 터치 해결기</h1> <p class="post-summary">WebGPU/WebGL2 웹 게임을 자동 검증하고 실제 기기에 배포하면서 겪은 대표적인 트러블슈팅 3건의 원인과 해결 접근법을 정리한다.</p> <div class="tag-list"> <span class="tag">#troubleshooting</span><span class="tag">#webgpu</span><span class="tag">#webgl2</span><span class="tag">#headless-chrome</span><span class="tag">#ios-safari</span><span class="tag">#frame-pacing</span> </div> </header>  <div class="prose"> <p>웹 기반 게임 엔진을 실제 배포 단계까지 끌고 가면, 데스크톱 브라우저에서 잘 돌아가던 코드도 <strong>헤드리스 E2E 환경, 특정 주사율 모니터, 모바일 Safari iframe</strong>에서 예상치 못한 문제를 일으킨다. 실제로 엔진을 운영하며 해결한 3가지 사례를 에이전트와 개발자가 바로 참고할 수 있도록 정리한다.</p>
+<hr>
+<h2 id="1-헤드리스-chrome-시각-회귀-테스트가-13분이나-걸리던-문제">1. 헤드리스 Chrome 시각 회귀 테스트가 13분이나 걸리던 문제</h2>
+<ul>
+<li><strong>환경:</strong> macOS, Headless Chrome, WebGPU/WebGL 2 시각 회귀 비교 도구(<code>visual.mjs</code>)</li>
+<li><strong>증상:</strong> 게임 화면 28개 시나리오를 캡처해 기준 이미지와 비교하는 데 약 <strong>13분</strong>이 걸렸다. 작업 중 검증 루프가 너무 느려져 사실상 매번 돌리기 어려웠다.</li>
+<li><strong>원인:</strong> 헤드리스 Chrome은 소프트웨어 렌더러로 동작하는 구간이 많아 프레임당 렌더링 비용이 매우 크다. 기존 테스트 루프는 목적 프레임에 도달할 때까지 <strong>중간 프레임을 전부 렌더링</strong>하면서 스텝을 진행하고 있었다.</li>
+<li><strong>해결 접근:</strong>
+<ul>
+<li>테스트 모드 스텝 함수(<code>hweStep(n, draw)</code>)를 분리해, 중간 <code>n - draw</code> 프레임은 <strong>게임 시뮬레이션(로직)만 진행하고 GPU 그리기를 생략</strong>하도록 바꿨다.</li>
+<li>실제 캡처가 필요한 마지막 프레임(및 컴퓨트 패스가 필요한 프레임)만 렌더링한다.</li>
+<li>추가로 시나리오 단위가 아니라 폴더 전체를 코어 수에 맞춰 병렬 실행하고, 중간에 중단돼도 임시 프로필(<code>hwe-e2e-</code>) Chrome 프로세스가 좀비로 남지 않도록 정리 로직을 붙였다.</li>
+</ul>
+</li>
+<li><strong>결과 및 인사이트:</strong>
+<ul>
+<li>기존 기준 이미지와 픽셀 단위로 100% 일치하면서 실행 시간이 **약 13분 → 약 35초(약 10배 이상 단축)**로 줄었다.</li>
+<li>시각 회귀 테스트에서 느린 원인이 “테스트 개수”가 아니라 “불필요한 중간 프레임 렌더”인 경우가 많다. 로직 스텝과 렌더 스텝을 분리해 두면 E2E 속도가 극적으로 달라진다.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="2-60fps가-나오는데도-화면이-미세하게-끊겨-보이던-현상">2. 60fps가 나오는데도 화면이 미세하게 끊겨 보이던 현상</h2>
+<ul>
+<li><strong>환경:</strong> 59.94Hz / 60Hz / 75Hz / 120Hz / 144Hz 브라우저 <code>requestAnimationFrame</code> 고정 틱 루프</li>
+<li><strong>증상:</strong> FPS 수치는 60으로 안정적인데, 스크롤이나 이동 연출이 주기적으로 뚝뚝 끊기는 느낌(마이크로 스터터)이 발생했다. 또한 75Hz나 144Hz 모니터에서 60fps 캡을 걸면 실제 프레임이 37.5fps, 48fps로 떨어졌다.</li>
+<li><strong>원인:</strong>
+<ul>
+<li>모니터 실제 주사율이 정확히 60.000Hz가 아니거나(예: 59.94Hz), 브라우저가 보안(타이밍 공격 완화)을 위해 <code>rAF</code> 타임스탬프를 반올림하면서 누적기(accumulator)가 경계값에서 흔들린다.</li>
+<li>그 결과 어떤 프레임에서는 <strong>0틱</strong>, 다음 프레임에서는 <strong>2틱</strong>이 실행되어 60fps인데도 움직임이 불규칙해졌다.</li>
+<li>부팅 직후나 백그라운드 복귀 직후의 긴 프레임(50ms 이상)을 여러 틱으로 한꺼번에 처리하면서 시작 연출이 건너뛰어지는 부작용도 있었다.</li>
+</ul>
+</li>
+<li><strong>해결 접근:</strong>
+<ul>
+<li>주사율에 가까운 델타가 들어올 때 누적기를 1틱 경계로 부드럽게 스냅해 60·120Hz에서 <strong>프레임당 틱 수가 일정하게 유지</strong>되도록 프레임 클럭을 보정했다.</li>
+<li>부팅 직후와 백그라운드 복귀 후 1초 구간에서는 긴 프레임을 1틱으로 제한해 시작 연출이 스킵되지 않게 막았다.</li>
+<li><code>target_fps</code> 캡은 단순 정수 배수 스킵 대신 시간 기반 누적으로 바꿔 비배수 주사율(75Hz, 144Hz)에서도 평균이 목표치에 맞도록 조정했다.</li>
+</ul>
+</li>
+<li><strong>인사이트:</strong> 웹 게임의 끊김은 GPU 성능 부족보다 <strong><code>rAF</code> 타임스탬프 양자화와 고정 틱 누적기의 어긋남</strong>에서 오는 경우가 많다. 실기기에서 끊길 때를 대비해 URL 파라미터(<code>?perf</code>)로 긴 프레임의 원인이 게임/그리기/GPU 중 어디인지 복사할 수 있는 경량 기록기를 넣어두면 진단이 훨씬 빨라진다.</li>
+</ul>
+<hr>
+<h2 id="3-아이폰-safari--itchio-iframe에서-눌러서-시작-터치가-먹히지-않던-문제">3. 아이폰 Safari + itch.io <code>iframe</code>에서 “눌러서 시작” 터치가 먹히지 않던 문제</h2>
+<ul>
+<li><strong>환경:</strong> iOS Safari, itch.io 게임 페이지 내 <code>iframe</code> 임베드</li>
+<li><strong>증상:</strong> HTML 파일을 직접 열면 정상 동작하는데, itch.io 페이지 안에 끼워진 상태에서는 로딩 완료 후 “눌러서 시작” 화면을 아무리 탭해도 게임이 시작되지 않았다.</li>
+<li><strong>원인:</strong> 브라우저 오디오 자동 재생 정책을 풀기 위해 로딩 뒤 첫 사용자 제스처를 기다리는 게이트를 두고, 창 전체(<code>window</code>/<code>canvas</code>)의 터치 이벤트를 수신하고 있었다. 하지만 iOS Safari의 크로스 오리진 <code>iframe</code> 안에서는 전역 포인터/터치 리스너만으로는 첫 활성화 제스처가 정상 전달되지 않는 케이스가 발생했다.</li>
+<li><strong>해결 접근:</strong>
+<ul>
+<li>전역 이벤트 리스너에만 의존하는 대신, 시작 대기 상태에서 화면 전체를 덮는 **실제 HTML <code>&#x3C;button></code> 요소(<code>#start-gate</code>)**를 배치해 클릭/터치를 받도록 변경했다.</li>
+<li>실제 아이폰 Safari의 itch.io 임베드 환경에서 버튼 터치가 안정적으로 도착하고 오디오 컨텍스트까지 정상 재개되는 것을 확인했다.</li>
+</ul>
+</li>
+<li><strong>인사이트:</strong> iOS Safari + <code>iframe</code> 조합은 데스크톱 시뮬레이터나 단독 페이지 테스트로는 잡히지 않는 제스처 제약이 있다. 오디오 잠금 해제용 첫 관문은 캔버스 리스너보다 <strong>네이티브 <code>&#x3C;button></code> 요소</strong>로 두는 것이 가장 안전하다.</li>
+</ul> </div> </article>  <footer class="site-footer"> <span>© 2026 keicoon</span> <span> <a href="/llms.txt">llms.txt</a> ·
+<a href="/llms-full.txt">llms-full.txt</a> ·
+<a href="/feed.json">feed.json</a> ·
+<a href="/rss.xml">rss.xml</a> </span> </footer> </div> </body></html>
